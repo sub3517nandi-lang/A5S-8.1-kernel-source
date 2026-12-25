@@ -12,15 +12,16 @@ jobs:
 
       - name: Install dependencies
         run: |
-          sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu bc bison flex libssl-dev make zip
+          sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu bc python2 bison flex libssl-dev make zip
 
       - name: Compile Kernel
         run: |
-          make O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- oppo6765_18511_defconfig
-          make O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j$(nproc)
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- oppo6765_18511_defconfig
+          make ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- -j$(nproc)
 
       - name: Upload kernel
         uses: actions/upload-artifact@v4
         with:
           name: kernel-output
-          path: out/arch/arm64/boot/Image*
+
+          path: arch/arm64/boot/Image*
