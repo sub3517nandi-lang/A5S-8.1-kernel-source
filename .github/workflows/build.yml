@@ -1,69 +1,50 @@
-name: Build OPPO A5s Kernel
 
 on:
   workflow_dispatch:
     inputs:
       defconfig:
-        description: "Defconfig filename under arch/arm64/configs/"
-        required: true
-        default: "k65v1_64_bsp_defconfig"
-      localversion:
-        description: "Optional kernel LOCALVERSION tag"
+        description: "Kernel defconfig name"
         required: false
-        default: "-a5s-custom"
-
-permissions:
-  contents: read
+        default: "defconfig"
 
 jobs:
-  build-kernel:
-    runs-on: ubuntu-22.04
+  build:
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:20.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      ARCH: arm64
+      SUBARCH: arm64
+      CROSS_COMPILE: aarch64-linux-gnu-
 
     steps:
+      - name: Install dependencies, GCC aarch64, and Python 2.7
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            git ca-certificates \
+            bc bison build-essential ccache cpio curl flex gcc-aarch64-linux-gnu kmod libelf-dev libncurses-dev libssl-dev make python2 rsync unzip zip
+          ln -sf /usr/bin/python2 /usr/bin/python
+          python --version
+          aarch64-linux-gnu-gcc --version
+
       - name: Checkout kernel source
         uses: actions/checkout@v4
         with:
           fetch-depth: 1
 
-      - name: Install build dependencies
+      - name: Build aarch64 kernel
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            bc bison build-essential ccache cpio curl flex \
-            git libelf-dev libncurses-dev libssl-dev lz4 \
-            python2 python3 rsync unzip xz-utils zip \
-            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi
+          DEFCONFIG="${{ github.event.inputs.defconfig || 'defconfig' }}"
+          make O=out ARCH=arm64 "$DEFCONFIG"
+          make -j"$(nproc)" O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- DTC_EXT=dtc
 
-      - name: Verify defconfig exists
-        run: |
-          DEFCONFIG="${{ inputs.defconfig }}"
-          if [ ! -f "arch/arm64/configs/${DEFCONFIG}" ]; then
-            echo "Defconfig not found: arch/arm64/configs/${DEFCONFIG}"
-            echo "Available MT6765 / OPPO configs:"
-            ls arch/arm64/configs/ | grep -iE "6765|k65|oppo|18511|cph1909" || ls arch/arm64/configs/
-            exit 1
-          fi
-
-      - name: Configure and compile kernel (arm64)
-        env:
-          ARCH: arm64
-          SUBARCH: arm64
-          CROSS_COMPILE: aarch64-linux-gnu-
-          CROSS_COMPILE_ARM32: arm-linux-gnueabi-
-          LOCALVERSION: ${{ inputs.localversion }}
-        run: |
-          mkdir -p out
-          make O=out "${{ inputs.defconfig }}"
-          make -j"$(nproc --all)" O=out Image.gz-dtb dtbs
-
-      - name: Upload compiled kernel image and DTBs
+      - name: Upload kernel Image artifact
         uses: actions/upload-artifact@v4
         with:
-          name: oppo-a5s-kernel-${{ github.run_number }}
+          name: aarch64-kernel-image
           path: |
-            out/arch/arm64/boot/Image.gz-dtb
-            out/arch/arm64/boot/Image.gz
-            out/arch/arm64/boot/Image
+            out/arch/arm64/boot/Image*
             out/arch/arm64/boot/dts/**/*.dtb
-            out/.config
           if-no-files-found: warn
