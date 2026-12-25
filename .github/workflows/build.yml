@@ -1,6 +1,11 @@
 
 on:
   workflow_dispatch:
+    inputs:
+      defconfig:
+        description: "Kernel defconfig name"
+        required: false
+        default: "defconfig"
 
 jobs:
   build:
@@ -12,6 +17,7 @@ jobs:
       ARCH: arm64
       SUBARCH: arm64
       CROSS_COMPILE: aarch64-linux-gnu-
+
     steps:
       - name: Install dependencies, GCC aarch64, and Python 2.7
         run: |
@@ -38,9 +44,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: aarch64-kernel-image
-            path: |
-              out/arch/arm64/boot/Image*
-
-              out/arch/arm64/boot/dts/**/*.dtb
-
-            if-no-files-found: warn
+          path: |
+            out/arch/arm64/boot/Image*
+            out/arch/arm64/boot/dts/**/*.dtb
+          if-no-files-found: warn
