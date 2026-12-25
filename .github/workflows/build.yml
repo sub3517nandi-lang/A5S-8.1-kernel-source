@@ -1,49 +1,46 @@
-name: Build aarch64 Kernel (GCC + Python 2)
 
 on:
   workflow_dispatch:
 
 jobs:
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
+    container:
+      image: ubuntu:20.04
+    env:
+      DEBIAN_FRONTEND: noninteractive
+      ARCH: arm64
+      SUBARCH: arm64
+      CROSS_COMPILE: aarch64-linux-gnu-
     steps:
+      - name: Install dependencies, GCC aarch64, and Python 2.7
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            git ca-certificates \
+            bc bison build-essential ccache cpio curl flex gcc-aarch64-linux-gnu kmod libelf-dev libncurses-dev libssl-dev make python2 rsync unzip zip
+          ln -sf /usr/bin/python2 /usr/bin/python
+          python --version
+          aarch64-linux-gnu-gcc --version
+
       - name: Checkout kernel source
         uses: actions/checkout@v4
-
-      - name: Install kernel build dependencies and aarch64 GCC
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            bc bison build-essential ccache cpio curl flex \
-            gcc-aarch64-linux-gnu g++-aarch64-linux-gnu \
-            libbz2-dev libc6-dev libdb-dev libelf-dev libffi-dev \
-            libgdbm-dev libncurses-dev libreadline-dev libsqlite3-dev \
-            libssl-dev rsync tk-dev zlib1g-dev
-
-      - name: Cache Python 2.7.18 prefix
-        id: cache-py2
-        uses: actions/cache@v4
         with:
-          path: /usr/local/python2.7
-          key: python2-2.7.18-${{ runner.os }}
+          fetch-depth: 1
 
-      - name: Build Python 2.7.18 (isolated prefix)
-        if: steps.cache-py2.outputs.cache-hit != 'true'
+      - name: Build aarch64 kernel
         run: |
-          curl -fsSLO https://python.org
-          tar -xzf Python-2.7.18.tgz
-          cd Python-2.7.18
-          ./configure --prefix=/usr/local/python2.7
-          make -j"$(nproc)"
-          sudo make install
-          sudo ln -sf /usr/local/python2.7/bin/python2.7 /usr/local/python2.7/bin/python
+          DEFCONFIG="${{ github.event.inputs.defconfig || 'defconfig' }}"
+          make O=out ARCH=arm64 "$DEFCONFIG"
+          make -j"$(nproc)" O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
 
-      - name: Compile aarch64 kernel
-        env:
-          ARCH: arm64
-          CROSS_COMPILE: aarch64-linux-gnu-
-        run: |
-          export PATH="/usr/local/python2.7/bin:${PATH}"
-          python --version
-          make O=out defconfig
-          make -j"$(nproc)" O=out Image
+      - name: Upload kernel Image artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aarch64-kernel-image
+            path: |
+              out/arch/arm64/boot/Image*
+
+              out/arch/arm64/boot/dts/**/*.dtb
+
+            if-no-files-found: warn
