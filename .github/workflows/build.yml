@@ -13,9 +13,9 @@ jobs:
 
       - name: Install dependencies
         run: |
-          sudo apt-get update && sudo apt-get install -y gcc-aarch64-linux-gnu bc python2 
-sudo In -sf /usr/bin/python2/usr/bin/python
-bison flex libssl-dev make zip
+          sudo apt-get update &&
+          sudo apt-get install -y gcc-aarch64-linux-gnu bc python2 bison flex libssl-dev make zip
+          sudo ln -sf /usr/bin/python2 /usr/bin/python
 
       - name: Compile Kernel
         run: |
