@@ -23,10 +23,12 @@ jobs:
         run: |
           apt-get update
           apt-get install -y --no-install-recommends \
+
             git ca-certificates \
             bc bison build-essential ccache cpio curl flex gcc-aarch64-linux-gnu kmod libelf-dev libncurses-dev libssl-dev make python2 rsync unzip zip
           ln -sf /usr/bin/python2 /usr/bin/python
           python --version
+          
           aarch64-linux-gnu-gcc --version
 
       - name: Checkout kernel source
@@ -38,7 +40,7 @@ jobs:
         run: |
           DEFCONFIG="${{ github.event.inputs.defconfig || 'defconfig' }}"
           make O=out ARCH=arm64 "$DEFCONFIG"
-          make -j"$(nproc)" O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+          make -j"$(nproc)" O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- DTC_EXT=dtc
 
       - name: Upload kernel Image artifact
         uses: actions/upload-artifact@v4
