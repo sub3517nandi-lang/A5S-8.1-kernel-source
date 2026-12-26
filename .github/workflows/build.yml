@@ -16,12 +16,14 @@ jobs:
         with:
           path: kernel/source
 
-      - name: Install and set Python 2 as default
+      - name: Install Python 2 and patch yylloc
         run: |
           sudo apt-get update
           sudo apt-get install -y python2
           sudo ln -sf /usr/bin/python2 /usr/bin/python
           python --version
+          sed -i 's/^YYLTYPE yylloc;/extern YYLTYPE yylloc;/' kernel/source/scripts/dtc/dtc-lexer.lex.c_shipped || true
+          sed -i 's/^YYLTYPE yylloc;/extern YYLTYPE yylloc;/' kernel/source/scripts/dtc/dtc-lexer.l || true
 
       - name: Compile kernel
         uses: dabao1955/kernel_build_action@main
@@ -30,9 +32,7 @@ jobs:
           config: oppo6765_18511_defconfig
           arch: arm64
           aosp-gcc: true
-          aosp-clang: true
-          android-version: 12
-          aosp-clang-version: r383902
+          aosp-clang: false
           anykernel3: true
           release: true
           access-token: ${{ secrets.GITHUB_TOKEN }}
