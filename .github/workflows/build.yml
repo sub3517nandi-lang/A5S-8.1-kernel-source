@@ -36,7 +36,10 @@ jobs:
         run: |
           sed -i 's/^YYLTYPE yylloc;/extern YYLTYPE yylloc;/' scripts/dtc/dtc-lexer.lex.c_shipped || true
           sed -i 's/^YYLTYPE yylloc;/extern YYLTYPE yylloc;/' scripts/dtc/dtc-lexer.l || true
-          mkdir -p drivers/input/misc/oppo_seccommon_drivers
+          if [ ! -d drivers/input/misc/oppo_seccommon_drivers ]; then
+            rm -f drivers/input/misc/oppo_seccommon_drivers
+            mkdir -p drivers/input/misc/oppo_seccommon_drivers
+          fi
           if [ ! -f drivers/input/misc/oppo_seccommon_drivers/Makefile ]; then
             printf 'obj-y :=\n' > drivers/input/misc/oppo_seccommon_drivers/Makefile
           fi
