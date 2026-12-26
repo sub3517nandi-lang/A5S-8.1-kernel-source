@@ -32,10 +32,14 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Patch yylloc for newer host GCC
+      - name: Patch yylloc and missing Oppo seccommon Makefile
         run: |
           sed -i 's/^YYLTYPE yylloc;/extern YYLTYPE yylloc;/' scripts/dtc/dtc-lexer.lex.c_shipped || true
           sed -i 's/^YYLTYPE yylloc;/extern YYLTYPE yylloc;/' scripts/dtc/dtc-lexer.l || true
+          mkdir -p drivers/input/misc/oppo_seccommon_drivers
+          if [ ! -f drivers/input/misc/oppo_seccommon_drivers/Makefile ]; then
+            printf 'obj-y :=\n' > drivers/input/misc/oppo_seccommon_drivers/Makefile
+          fi
 
       - name: Build Oppo A5s kernel
         run: |
