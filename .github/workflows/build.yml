@@ -16,6 +16,13 @@ jobs:
         with:
           path: kernel/source
 
+      - name: Install and set Python 2 as default
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y python2
+          sudo ln -sf /usr/bin/python2 /usr/bin/python
+          python --version
+
       - name: Compile kernel
         uses: dabao1955/kernel_build_action@main
         with:
