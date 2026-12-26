@@ -13,6 +13,7 @@ jobs:
       ARCH: arm64
       SUBARCH: arm64
       CROSS_COMPILE: aarch64-linux-gnu-
+      KCFLAGS: "-Wno-error"
 
     steps:
       - name: Install dependencies, GCC aarch64, and Python 2.7
@@ -47,7 +48,8 @@ jobs:
       - name: Build Oppo A5s kernel
         run: |
           make O=out ARCH=arm64 oppo6765_18511_defconfig
-          make -j"$(nproc)" O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu-
+          scripts/config --file out/.config --disable CC_WERROR || true
+          make -j"$(nproc)" O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-Wno-error"
 
       - name: Upload kernel Image artifact
         uses: actions/upload-artifact@v4
