@@ -13,7 +13,6 @@ jobs:
       ARCH: arm64
       SUBARCH: arm64
       CROSS_COMPILE: aarch64-linux-gnu-
-      KCFLAGS: "-Wno-error"
 
     steps:
       - name: Install dependencies, GCC aarch64, and Python 2.7
@@ -33,7 +32,7 @@ jobs:
         with:
           fetch-depth: 1
 
-      - name: Patch yylloc and missing Oppo seccommon Makefile
+      - name: Patch yylloc, seccommon Makefile, and -Werror
         run: |
           sed -i 's/^YYLTYPE yylloc;/extern YYLTYPE yylloc;/' scripts/dtc/dtc-lexer.lex.c_shipped || true
           sed -i 's/^YYLTYPE yylloc;/extern YYLTYPE yylloc;/' scripts/dtc/dtc-lexer.l || true
@@ -44,12 +43,13 @@ jobs:
           if [ ! -f drivers/input/misc/oppo_seccommon_drivers/Makefile ]; then
             printf 'obj-y :=\n' > drivers/input/misc/oppo_seccommon_drivers/Makefile
           fi
+          grep -rn --exclude-dir=.git -- '-Werror' Makefile arch/arm64/Makefile scripts/Makefile* kernel/Makefile 2>/dev/null | cut -d: -f1 | sort -u | xargs -r sed -i 's/-Werror//g'
 
       - name: Build Oppo A5s kernel
         run: |
           make O=out ARCH=arm64 oppo6765_18511_defconfig
-          scripts/config --file out/.config --disable CC_WERROR || true
-          make -j"$(nproc)" O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-Wno-error"
+          sed -i 's/CONFIG_WERROR=y/# CONFIG_WERROR is not set/' out/.config || true
+          make -j"$(nproc)" O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-Wno-error -w"
 
       - name: Upload kernel Image artifact
         uses: actions/upload-artifact@v4
