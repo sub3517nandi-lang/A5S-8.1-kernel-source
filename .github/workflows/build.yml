@@ -1,61 +1,9 @@
-name: Build Oppo A5s Kernel
-
-on:
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-    container:
-      image: ubuntu:20.04
-    env:
-      DEBIAN_FRONTEND: noninteractive
-      ARCH: arm64
-      SUBARCH: arm64
-      CROSS_COMPILE: aarch64-linux-gnu-
-
-    steps:
-      - name: Install dependencies, GCC aarch64, and Python 2.7
+- name: Build Oppo A5s kernel
         run: |
-          apt-get update
-          apt-get install -y --no-install-recommends \
-            git ca-certificates \
-            bc bison build-essential ccache cpio curl flex \
-            gcc-aarch64-linux-gnu kmod libelf-dev libncurses-dev \
-            libssl-dev make python2 rsync unzip zip
-          ln -sf /usr/bin/python2 /usr/bin/python
-          python --version
-          aarch64-linux-gnu-gcc --version
-
-      - name: Checkout modified kernel source
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 1
-
-      - name: Patch yylloc, seccommon Makefile, and -Werror
-        run: |
-          sed -i 's/^YYLTYPE yylloc;/extern YYLTYPE yylloc;/' scripts/dtc/dtc-lexer.lex.c_shipped || true
-          sed -i 's/^YYLTYPE yylloc;/extern YYLTYPE yylloc;/' scripts/dtc/dtc-lexer.l || true
-          if [ ! -d drivers/input/misc/oppo_seccommon_drivers ]; then
-            rm -f drivers/input/misc/oppo_seccommon_drivers
-            mkdir -p drivers/input/misc/oppo_seccommon_drivers
-          fi
-          if [ ! -f drivers/input/misc/oppo_seccommon_drivers/Makefile ]; then
-            printf 'obj-y :=\n' > drivers/input/misc/oppo_seccommon_drivers/Makefile
-          fi
-          grep -rn --exclude-dir=.git -- '-Werror' Makefile arch/arm64/Makefile scripts/Makefile* kernel/Makefile 2>/dev/null | cut -d: -f1 | sort -u | xargs -r sed -i 's/-Werror//g'
-
-      - name: Build Oppo A5s kernel
-        run: |
+          rm -rf out
           make O=out ARCH=arm64 oppo6765_18511_defconfig
+          scripts/config --file out/.config --disable CC_STACKPROTECTOR_STRONG --disable CC_STACKPROTECTOR --disable WERROR || true
+          sed -i 's/CONFIG_CC_STACKPROTECTOR_STRONG=y/# CONFIG_CC_STACKPROTECTOR_STRONG is not set/' out/.config || true
           sed -i 's/CONFIG_WERROR=y/# CONFIG_WERROR is not set/' out/.config || true
+          make -j"$(nproc)" O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- olddefconfig
           make -j"$(nproc)" O=out ARCH=arm64 CROSS_COMPILE=aarch64-linux-gnu- KCFLAGS="-Wno-error -w"
-
-      - name: Upload kernel Image artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: oppo-a5s-kernel-image
-          path: |
-            out/arch/arm64/boot/Image*
-            out/arch/arm64/boot/dts/**/*.dtb
-          if-no-files-found: warn
