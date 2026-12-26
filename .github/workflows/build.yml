@@ -20,7 +20,7 @@ jobs:
         uses: dabao1955/kernel_build_action@main
         with:
           kernel-url: ./kernel/source/
-          config: <your_defconfig>
+          config: oppo6765_18511_defconfig
           arch: arm64
           aosp-gcc: true
           aosp-clang: true
