@@ -1,125 +1,31 @@
-name: Build OPPO A5s Kernel (MT6765)
+name: Build Oppo A5s Kernel
 
 on:
   workflow_dispatch:
-    inputs:
-      defconfig:
-        description: "Defconfig filename inside arch/arm64/configs (leave blank to auto-detect)"
-        required: false
-        default: ""
-      compiler:
-        description: "Toolchain to use"
-        required: true
-        type: choice
-        default: "gcc"
-        options:
-          - gcc
-          - clang
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   build-kernel:
+    name: Build Kernel
     runs-on: ubuntu-22.04
-    timeout-minutes: 90
-
     steps:
-      - name: Checkout kernel source
+      - name: Checkout modified kernel source
         uses: actions/checkout@v4
         with:
-          fetch-depth: 1
-
-      - name: Install build dependencies
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends \
-            bc bison build-essential ca-certificates cpio curl flex \
-            git kmod libelf-dev libncurses5-dev libssl-dev lzop \
-            python3 python-is-python3 rsync unzip xz-utils zip
-
-      - name: Set up ARM64 GCC toolchain
-        run: |
-          mkdir -p "$HOME/toolchains"
-          git clone --depth=1 \
-            https://googlesource.com \
-            "$HOME/toolchains/gcc64"
-          git clone --depth=1 \
-            https://googlesource.com \
-            "$HOME/toolchains/gcc32"
-
-      - name: Set up AOSP Clang (when selected)
-        if: ${{ inputs.compiler == 'clang' }}
-        run: |
-          mkdir -p "$HOME/toolchains/clang"
-          curl -sL \
-            "https://googlesource.com" \
-            | tar -xz -C "$HOME/toolchains/clang"
-
-      - name: Detect defconfig
-        id: cfg
-        run: |
-          USER_CFG="${{ inputs.defconfig }}"
-          if [ -n "$USER_CFG" ]; then
-            DEFCONFIG="$USER_CFG"
-          else
-            echo "Available matching defconfigs:"
-            ls arch/arm64/configs | grep -iE "18531|18561|1909|a5s|6765|oppo|k65" || true
-            DEFCONFIG="$(ls arch/arm64/configs | grep -iE "18531|18561|1909|a5s|k65v1_64|mt6765" | head -n 1 || true)"
-          fi
-          if [ -z "$DEFCONFIG" ] || [ ! -f "arch/arm64/configs/$DEFCONFIG" ]; then
-            echo "ERROR: Could not find defconfig '$DEFCONFIG'."
-            echo "All files in arch/arm64/configs:"
-            ls arch/arm64/configs
-            exit 1
-          fi
-          echo "Using defconfig: $DEFCONFIG"
-          echo "name=$DEFCONFIG" >> "$GITHUB_OUTPUT"
+          path: kernel/source
 
       - name: Compile kernel
-        env:
-          ARCH: arm64
-          SUBARCH: arm64
-          DEFCONFIG: ${{ steps.cfg.outputs.name }}
-        run: |
-          export PATH="$HOME/toolchains/gcc64/bin:$HOME/toolchains/gcc32/bin:$PATH"
-          rm -rf out && mkdir -p out
-
-          COMMON_ARGS=(
-            O=out
-            ARCH=arm64
-            CROSS_COMPILE=aarch64-linux-android-
-            CROSS_COMPILE_ARM32=arm-linux-androideabi-
-          )
-
-          if [ "${{ inputs.compiler }}" = "clang" ]; then
-            export PATH="$HOME/toolchains/clang/bin:$PATH"
-            COMMON_ARGS+=(
-              CC=clang
-              CLANG_TRIPLE=aarch64-linux-gnu-
-            )
-          fi
-
-          make "${COMMON_ARGS[@]}" "$DEFCONFIG"
-          make -j"$(nproc --all)" "${COMMON_ARGS[@]}" KCFLAGS="-w"
-
-      - name: Collect built kernel images
-        run: |
-          mkdir -p dist
-          for f in Image Image.gz Image.gz-dtb dtb.img dtbo.img; do
-            if [ -f "out/arch/arm64/boot/$f" ]; then
-              cp "out/arch/arm64/boot/$f" dist/
-            fi
-          done
-          ls -lh dist/
-          if [ -z "$(ls -A dist)" ]; then
-            echo "ERROR: No kernel image found in out/arch/arm64/boot/"
-            exit 1
-          fi
-
-      - name: Upload kernel artifact
-        uses: actions/upload-artifact@v4
+        uses: dabao1955/kernel_build_action@main
         with:
-          name: oppo-a5s-kernel-${{ inputs.compiler }}
-          path: dist/*
-          if-no-files-found: error
+          kernel-url: ./kernel/source/
+          config: <your_defconfig>
+          arch: arm64
+          aosp-gcc: true
+          aosp-clang: true
+          android-version: 12
+          aosp-clang-version: r383902
+          anykernel3: true
+          release: true
+          access-token: ${{ secrets.GITHUB_TOKEN }}
